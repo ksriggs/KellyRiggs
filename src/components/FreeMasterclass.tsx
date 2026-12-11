@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useRef, useState } from 'react';
+import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { FaPlay, FaUser, FaEnvelope } from 'react-icons/fa6';
 
 /**
@@ -28,6 +28,33 @@ const BOOK_LINK = "https://kellyriggs.com/new/the-five-power-moves";
 const CALL_LINK = "https://calendly.com/kellyriggs/30min";
 
 type Stage = "idle" | "form" | "unlocked";
+
+// Remembers in this browser that the visitor already signed up, so reloads and
+// return visits (e.g. from the follow-up emails) don't ask for details again.
+const UNLOCK_KEY = "krmc_unlocked";
+
+const subscribeUnlocked = (onChange: () => void) => {
+    window.addEventListener("storage", onChange);
+    return () => window.removeEventListener("storage", onChange);
+};
+
+const readUnlocked = () => {
+    try {
+        return window.localStorage.getItem(UNLOCK_KEY) === "1";
+    }
+    catch {
+        return false; // storage blocked: fall back to showing the form
+    }
+};
+
+const rememberUnlocked = () => {
+    try {
+        window.localStorage.setItem(UNLOCK_KEY, "1");
+    }
+    catch {
+        // storage blocked: the video still unlocks for this page view
+    }
+};
 
 const SHIFTS = [
     {
@@ -65,7 +92,9 @@ const ctaGold = `
 
 export default function FreeMasterclass() {
 
-    const [stage, setStage] = useState<Stage>("idle");
+    const [sessionStage, setStage] = useState<Stage>("idle");
+    const remembered = useSyncExternalStore(subscribeUnlocked, readUnlocked, () => false);
+    const stage: Stage = remembered ? "unlocked" : sessionStage;
     const [name, setName] = useState("");
     const [email, setEmail] = useState("");
     const [website, setWebsite] = useState(""); // honeypot
@@ -125,6 +154,7 @@ export default function FreeMasterclass() {
                 return;
             }
 
+            rememberUnlocked();
             setStage("unlocked");
             setTimeout(scrollToPlayer, 50);
         }
